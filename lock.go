@@ -262,3 +262,28 @@ func changes(old, new []Entry) []Change {
 	}
 	return result
 }
+
+// Snapshot binds a lock to the inputs used to generate it.
+type Snapshot struct {
+	Catalog Catalog
+	Request Request
+	Lock    Lock
+}
+
+// DiffLocks validates both closures independently before comparing selections.
+// Input order does not change the result, and caller-owned slices are untouched.
+func DiffLocks(before, after Snapshot) ([]Change, error) {
+	for i, s := range []Snapshot{before, after} {
+		if err := ValidateLock(s.Catalog, s.Request, s.Lock); err != nil {
+			return nil, fmt.Errorf("invalid %s lock: %w", []string{"before", "after"}[i], err)
+		}
+	}
+	canonical := func(l Lock) []Entry {
+		entries := slices.Clone(l.Entries)
+		for i, e := range entries {
+			entries[i].Features = slices.Sorted(slices.Values(e.Features))
+		}
+		return entries
+	}
+	return changes(canonical(before.Lock), canonical(after.Lock)), nil
+}
