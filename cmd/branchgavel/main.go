@@ -26,6 +26,7 @@ func help(output io.Writer) {
 	fmt.Fprintln(output, `Usage:
   branchgavel resolve [flags] CATALOG REQUEST
   branchgavel verify-lock CATALOG REQUEST LOCK
+  branchgavel diff-lock OLD_CATALOG OLD_REQUEST OLD_LOCK NEW_CATALOG NEW_REQUEST NEW_LOCK
   branchgavel explain CATALOG REQUEST RESULT
   branchgavel upgrade [flags] BASELINE CATALOG REQUEST LOCK TARGET
   branchgavel explain-upgrade BASELINE CATALOG REQUEST LOCK PLAN
@@ -67,6 +68,34 @@ func run(ctx context.Context, args []string, stdin io.Reader, output, diagnostic
 		return writeJSON(output, 0, catalog)
 	case "resolve", "upgrade":
 		return solve(ctx, command, paths, stdin, output, diagnostics)
+	case "diff-lock":
+		if len(paths) != 6 {
+			return 64, errors.New("diff-lock requires two catalog, request and lock triples")
+		}
+		var pair [2]branchgavel.Snapshot
+		for i := range pair {
+			files := paths[i*3:]
+			catalog, request, err := inputs(files, stdin)
+			if err != nil {
+				return 64, err
+			}
+			lock, err := load(files[2], stdin, branchgavel.DecodeLock)
+			if err != nil {
+				return 64, err
+			}
+			pair[i] = branchgavel.Snapshot{Catalog: catalog, Request: request, Lock: lock}
+		}
+		delta, err := branchgavel.DiffLocks(pair[0], pair[1])
+		if err != nil {
+			return 1, err
+		}
+		if delta == nil {
+			delta = []branchgavel.Change{}
+		}
+		return writeJSON(output, 0, struct {
+			Schema  int                  `json:"schema"`
+			Changes []branchgavel.Change `json:"changes"`
+		}{1, delta})
 	case "verify-lock", "explain":
 		if len(paths) != 3 {
 			return 64, fmt.Errorf("%s requires three paths", command)

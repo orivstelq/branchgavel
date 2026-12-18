@@ -34,6 +34,17 @@ branchgavel upgrade -allow-changes examples/baseline.json examples/catalog.json 
 
 The plan reports the old and new releases and features. It selects the highest feasible strictly newer Studio release under the original request. With `-allow-changes`, Codec can move to 2.1.0. The default keeps other baseline versions fixed when they remain reachable, so that stricter plan conflicts.
 
+## Compare saved locks
+
+~~~sh
+branchgavel resolve -lock-only examples/baseline.json examples/request.json > old.lock
+branchgavel resolve -lock-only examples/catalog.json examples/request.json > new.lock
+branchgavel diff-lock examples/baseline.json examples/request.json old.lock \
+  examples/catalog.json examples/request.json new.lock
+~~~
+
+Each lock must match its own catalog and request. These can differ between snapshots. The example shows Codec moving from 1.5.0 to 2.1.0 and Studio from 1.0.0 to 2.0.0. The schema 1 report lists changed package versions and feature sets in package name order. Added packages have only `after`, removed packages only `before`. Equal selections yield `"changes": []`. This compares selections without solving or evaluating whether an upgrade is preferable. An invalid lock returns 1 with no report. Input and output errors return 64 and 74 respectively.
+
 ## Input and integration
 
 Read [catalog, lock, and registry formats](docs/formats.md) for the exact range syntax and feature policy. Branchgavel can import representable normal dependencies from a saved npm packument. Its single-version model and lock schema are independent of npm, Cargo and Python package resolution.
